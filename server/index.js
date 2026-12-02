@@ -8,10 +8,16 @@ const pool = require("./db");
 const app = express();
 const port = process.env.PORT || 5001;
 
+const extraOrigins = (process.env.CLIENT_URL || "")
+  .split(",")
+  .map((o) => o.trim())
+  .filter(Boolean);
+
 const allowedOrigins = [
   "http://localhost:3000",
   "http://localhost:3001",
   "https://event-scheduling.onrender.com",
+  ...extraOrigins,
 ];
 
 // Security headers
