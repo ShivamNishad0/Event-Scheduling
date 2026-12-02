@@ -1,0 +1,37 @@
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgrespassword
+      POSTGRES_DB: event_scheduling
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./server/database.sql:/docker-entrypoint-initdb.d/init.sql:ro
+
+  server:
+    build: ./server
+    environment:
+      PORT: 5001
+      JWT_SECRET: change_me_in_production
+      DATABASE_URL: postgresql://postgres:postgrespassword@db:5432/event_scheduling
+      DB_SSL: "false"
+    ports:
+      - "5001:5001"
+    depends_on:
+      - db
+
+  client:
+    build:
+      context: ./client
+      args:
+        REACT_APP_API_URL: http://localhost:5001
+    ports:
+      - "3000:80"
+    depends_on:
+      - server
+
+volumes:
+  pgdata:

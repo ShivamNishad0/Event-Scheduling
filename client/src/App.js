@@ -1,40 +1,70 @@
-import React from 'react';
+import React, { Suspense, lazy } from 'react';
 import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
-import Login from './components/Login';
-import Signup from './components/Signup';
-import EventsList from './components/EventsList';
-import EventDetails from './components/EventDetails';
-import CreateEvent from './components/CreateEvent';
-import EditEvent from './components/EditEvent';
+import { AuthProvider } from './context/AuthContext';
+import { ToastProvider } from './context/ToastContext';
 import Navbar from './components/Navbar';
-import Footer from './components/Footer';
-import ContactUs from './components/ContactUs';
-import AboutUs from './components/AboutUs';
-import Profile from './components/Profile';
-import "slick-carousel/slick/slick.css"; 
+import EventsList from './components/EventsList';
+import ProtectedRoute from './components/ProtectedRoute';
+import "slick-carousel/slick/slick.css";
 import "slick-carousel/slick/slick-theme.css";
-
 import './App.css';
+
+const Login = lazy(() => import('./components/Login'));
+const Signup = lazy(() => import('./components/Signup'));
+const EventDetails = lazy(() => import('./components/EventDetails'));
+const CreateEvent = lazy(() => import('./components/CreateEvent'));
+const EditEvent = lazy(() => import('./components/EditEvent'));
+const Footer = lazy(() => import('./components/Footer'));
+const ContactUs = lazy(() => import('./components/ContactUs'));
+const AboutUs = lazy(() => import('./components/AboutUs'));
+const Profile = lazy(() => import('./components/Profile'));
 
 function App() {
   return (
-    <Router>
-      <div className="App">
-        <Navbar />
-        <Routes>
-          <Route path="/login" element={<Login />} />
-          <Route path="/signup" element={<Signup />} />
-          <Route path="/" element={<EventsList />} />
-          <Route path="/events/:id" element={<EventDetails />} />
-          <Route path="/create-event" element={<CreateEvent />} />
-          <Route path="/edit-event/:id" element={<EditEvent />} />
-          <Route path="/footer" element={<Footer />} />
-          <Route path="/Contact Us" element={<ContactUs />} />
-          <Route path="/About Us" element={<AboutUs />} />
-          <Route path="/profile" element={<Profile />} />
-        </Routes>
-      </div>
-    </Router>
+    <AuthProvider>
+      <ToastProvider>
+        <Router>
+          <div className="App">
+            <Navbar />
+            <Suspense fallback={<div className="text-center mt-8 text-zinc-400">Loading...</div>}>
+              <Routes>
+                <Route path="/login" element={<Login />} />
+                <Route path="/signup" element={<Signup />} />
+                <Route path="/" element={<EventsList />} />
+                <Route path="/events/:id" element={<EventDetails />} />
+                <Route
+                  path="/create-event"
+                  element={
+                    <ProtectedRoute>
+                      <CreateEvent />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/edit-event/:id"
+                  element={
+                    <ProtectedRoute>
+                      <EditEvent />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route path="/footer" element={<Footer />} />
+                <Route path="/Contact Us" element={<ContactUs />} />
+                <Route path="/About Us" element={<AboutUs />} />
+                <Route
+                  path="/profile"
+                  element={
+                    <ProtectedRoute>
+                      <Profile />
+                    </ProtectedRoute>
+                  }
+                />
+              </Routes>
+            </Suspense>
+          </div>
+        </Router>
+      </ToastProvider>
+    </AuthProvider>
   );
 }
 

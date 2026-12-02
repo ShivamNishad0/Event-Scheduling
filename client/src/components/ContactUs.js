@@ -1,75 +1,67 @@
-import React from 'react';
+import React, { useState } from 'react';
 import Footer from './Footer';
 
 const ContactUs = () => {
+  const [submitted, setSubmitted] = useState(false);
 
-  const labelStyle = { 
-    color: 'black', 
-    marginBottom: '0.5rem', 
-    textAlign: 'left' ,
-    minWidth: '100px,',
-    fontWeight: 'bold'
-  }
-
-  const inputStyle = {
-    flex:1,
-    width: '100%',
-    padding: '0.5rem 0.75rem',
-    marginRight: '1rem',
-    border: '1px solid #d1d5db',
-    borderRadius: '0.375rem',
-    fontSize: '0.875rem',
-    color: '#111827',
-    backgroundColor: '#fff',
-    boxSizing: 'border-box'
+  const handleSubmit = (e) => {
+    e.preventDefault();
+    setSubmitted(true);
   };
 
-  const submitBtnStyle = {
-    padding: '0.5rem 1.5rem',
-    backgroundColor: '#000',
-    color: 'white',
-    borderRadius: '0.375rem',
-    fontSize: '0.875rem',
-    fontWeight: '500',
-    cursor: 'pointer',
-    border: '1.5px solid yellow',
-    boxShadow: '2px 2px 10px yellow',
-    alignSelf: 'flex-end',
-    marginTop: '1rem'
-  };
-
+  const inputClass =
+    'w-full px-3.5 py-2.5 rounded-xl bg-zinc-950 border border-zinc-800 text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-amber-400 transition-colors';
 
   return (
-    <div style={{ backgroundColor: 'black', minHeight: '90vh', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
-      
-      <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '2rem' }}>
-        <form style={{ width: '100%', maxWidth: '500px', display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-          
-          <h2 style={{ textAlign: 'center', marginBottom: '1.5rem', color: 'black'}}>Contact Us</h2>
-          
-          {/* Name Field */}
-          <div style={{ display: 'flex', alignItems: 'center', marginBottom: '1rem', gap: '1rem' }}>
-            <label htmlFor="name" style={labelStyle}>Name:</label>
-            <input type="text" id="name" name="name" style={inputStyle} />
-          </div>
+    <div className="min-h-screen flex flex-col bg-zinc-950 text-zinc-100">
+      <main className="flex-1 flex items-center justify-center px-4 py-12">
+        <div className="w-full max-w-lg bg-zinc-900/80 border border-zinc-800 rounded-2xl p-6 sm:p-8 shadow-2xl">
+          <h1 className="text-2xl font-extrabold text-white tracking-tight text-left mb-1">
+            Contact Us
+          </h1>
+          <p className="text-sm text-zinc-400 text-left mb-6">
+            Have questions or feedback? Send us a message below.
+          </p>
 
-          {/* Email Field */}
-          <div style={{ display: 'flex', alignItems: 'center', marginBottom: '1rem', gap: '1rem' }}>
-            <label htmlFor="email" style={labelStyle}>Email:</label>
-            <input type="email" id="email" name="email" style={inputStyle} />
-          </div>
+          {submitted ? (
+            <div className="px-4 py-6 rounded-xl bg-amber-400/10 border border-amber-400/30 text-amber-300 text-sm text-center">
+              Thank you for reaching out! We&apos;ll get back to you soon.
+            </div>
+          ) : (
+            <form onSubmit={handleSubmit} className="space-y-4">
+              <div className="text-left">
+                <label htmlFor="name" className="block text-xs font-semibold uppercase tracking-wider text-zinc-400 mb-1.5">
+                  Name
+                </label>
+                <input id="name" name="name" type="text" required placeholder="Your name" className={inputClass} />
+              </div>
 
-          {/* Message Field */}
-          <div style={{ display: 'flex', alignItems: 'flex-start', marginBottom: '1rem', gap: '1rem' }}>
-            <label htmlFor="message" style={labelStyle}>Message:</label>
-            <textarea id="message" name="message" rows="5" style={inputStyle}></textarea>
-          </div>
-          {/* Submit Button */}
-          <button type="submit" style={submitBtnStyle}>Send Message</button>
-          
-        </form>
-      </div>
+              <div className="text-left">
+                <label htmlFor="email" className="block text-xs font-semibold uppercase tracking-wider text-zinc-400 mb-1.5">
+                  Email
+                </label>
+                <input id="email" name="email" type="email" required placeholder="you@example.com" className={inputClass} />
+              </div>
 
+              <div className="text-left">
+                <label htmlFor="message" className="block text-xs font-semibold uppercase tracking-wider text-zinc-400 mb-1.5">
+                  Message
+                </label>
+                <textarea id="message" name="message" rows="4" required placeholder="How can we help?" className={inputClass} />
+              </div>
+
+              <div className="pt-2 flex justify-end">
+                <button
+                  type="submit"
+                  className="px-6 py-2.5 rounded-xl bg-amber-400 text-zinc-950 font-semibold text-sm hover:bg-amber-300 transition-colors cursor-pointer"
+                >
+                  Send Message
+                </button>
+              </div>
+            </form>
+          )}
+        </div>
+      </main>
       <Footer />
     </div>
   );

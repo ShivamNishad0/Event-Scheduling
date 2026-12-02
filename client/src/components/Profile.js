@@ -1,285 +1,325 @@
-import React, { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
-import axios from 'axios';
+import React, { useState, useEffect, useCallback } from 'react';
+import { useNavigate, Link } from 'react-router-dom';
+import api from '../api';
+import { useAuth } from '../context/AuthContext';
+import { useToast } from '../context/ToastContext';
 import Footer from './Footer';
 
 const Profile = () => {
-  const [events, setEvents] = useState([]);
+  const [createdEvents, setCreatedEvents] = useState([]);
+  const [joinedEvents, setJoinedEvents] = useState([]);
+  const [activeTab, setActiveTab] = useState('created');
   const [loading, setLoading] = useState(true);
   const [selectedEvent, setSelectedEvent] = useState(null);
   const [error, setError] = useState('');
   const navigate = useNavigate();
+  const { user } = useAuth();
+  const { showToast } = useToast();
+
+  const fetchProfileEvents = useCallback(async () => {
+    try {
+      const [createdRes, joinedRes] = await Promise.all([
+        api.get('/api/events/created'),
+        api.get('/api/events/joined'),
+      ]);
+      setCreatedEvents(createdRes.data);
+      setJoinedEvents(joinedRes.data);
+    } catch (err) {
+      setError(err.response?.data?.message || 'Failed to fetch events');
+    } finally {
+      setLoading(false);
+    }
+  }, []);
 
   useEffect(() => {
-    const token = localStorage.getItem('token');
-    const user = localStorage.getItem('user');
+    fetchProfileEvents();
+  }, [fetchProfileEvents]);
 
-    if (!token || !user) {
-      navigate('/login');
+  const handleLeaveJoined = async (e, eventId) => {
+    e.stopPropagation();
+    try {
+      await api.post(`/api/events/${eventId}/leave`);
+      setJoinedEvents((prev) => prev.filter((ev) => ev.id !== eventId));
+      showToast('Left event successfully', 'info');
+    } catch (err) {
+      showToast(err.response?.data?.message || 'Failed to leave event', 'error');
+    }
+  };
+
+  const handleSeeAttendees = async (event) => {
+    if (Array.isArray(event.attendees)) {
+      setSelectedEvent({
+        id: event.id,
+        title: event.title,
+        attendees: event.attendees,
+      });
       return;
     }
 
-    const fetchCreatedEvents = async () => {
-      try {
-        const response = await axios.get(`${process.env.REACT_APP_API_URL}/api/events/created`, {
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
-        });
-        setEvents(response.data);
-      } catch (error) {
-        setError(error.response?.data?.message || 'Failed to fetch events');
-      } finally {
-        setLoading(false);
-      }
-    };
+    try {
+      const response = await api.get(`/api/events/${event.id}/attendees`);
+      setSelectedEvent({
+        id: event.id,
+        title: response.data.title,
+        attendees: response.data.attendees,
+      });
+    } catch (err) {
+      showToast('Failed to load attendee details', 'error');
+    }
+  };
 
-    fetchCreatedEvents();
-  }, [navigate]);
+  const handleExport = () => {
+    if (!selectedEvent?.attendees?.length) {
+      showToast('No attendees to export.', 'info');
+      return;
+    }
+    const csvHeader = 'S.No.,Name,Email\n';
+    const csvRows = selectedEvent.attendees
+      .map((attendee, index) => `"${index + 1}","${attendee.name}","${attendee.email}"`)
+      .join('\n');
+    const csvContent = 'data:text/csv;charset=utf-8,' + csvHeader + csvRows;
+    const encodedUri = encodeURI(csvContent);
+    const link = document.createElement('a');
+    link.setAttribute('href', encodedUri);
+    const sanitizedTitle = selectedEvent.title.replace(/[^a-zA-Z0-9]/g, '_');
+    link.setAttribute('download', `Attendees of ${sanitizedTitle}.csv`);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    showToast('CSV exported!', 'success');
+  };
 
   if (loading) {
     return (
-      <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', backgroundColor: 'black', color: 'white' }}>
-        <p>Loading...</p>
+      <div className="min-h-screen bg-zinc-950 flex items-center justify-center text-zinc-400">
+        <i className="fa-solid fa-circle-notch fa-spin text-amber-400 text-xl mr-3" />
+        Loading profile...
       </div>
     );
   }
 
   if (error) {
     return (
-      <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', backgroundColor: 'black' }}>
-        <p style={{ color: '#dc2626' }}>{error}</p>
+      <div className="min-h-screen bg-zinc-950 flex items-center justify-center px-4">
+        <div className="bg-red-500/10 border border-red-500/30 text-red-400 px-6 py-4 rounded-xl">
+          {error}
+        </div>
       </div>
     );
   }
 
-  const user = JSON.parse(localStorage.getItem('user'));
-
-  const handleSeeAttendees = async (eventId) => {
-    try {
-      const token = localStorage.getItem('token');
-      const response = await axios.get(`${process.env.REACT_APP_API_URL}/api/events/${eventId}/attendees`, {
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      setSelectedEvent({
-        id: eventId,
-        title: response.data.title,
-        attendees: response.data.attendees,
-      });
-    } catch (error) {
-      console.error('Error fetching attendees:', error);
-      alert('Failed to load attendee details');
-    }
-  };
-
-  const handleClosePopup=()=>{
-    setSelectedEvent(null);
-  }
-  const handleExport=()=>{
-    if(!selectedEvent?.attendees?.length) {
-      alert('No attendees to export.');
-      return;
-    }
-    const csvHeader = "S.No.,Name,Email\n";
-    const csvRows = selectedEvent.attendees.map((attendee, index) => `"${index + 1}","${attendee.name}","${attendee.email}"`).join("\n");
-    const csvContent = "data:text/csv;charset=utf-8," + csvHeader + csvRows;
-    const encodedUri = encodeURI(csvContent);
-    const link = document.createElement("a");
-    link.setAttribute("href", encodedUri);
-    const sanitizedTitle = selectedEvent.title.replace(/[^a-zA-Z0-9]/g, '_');
-    link.setAttribute("download", `Attendees of ${sanitizedTitle}.csv`);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-  }
-
-  const handleOpen = (id) => {
-    navigate(`/events/${id}`);
-  };
-  
-  const containerStyle = {
-    minHeight: '100vh',
-    padding: '2rem',
-    backgroundColor: 'black',
-    color: 'white',
-  };
-
-  const eventsGridStyle = {
-    display: 'grid',
-    gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))',
-    gap: '1.5rem',
-    marginTop: '1rem',
-    height: '85%',
-  };
-
-  const eventCardStyle = {
-    minHeight: '10vh',
-    backgroundColor: '#1f2937',
-    borderRadius: '0.5rem',
-    padding: '1.5rem',
-    boxShadow: '0 1px 3px rgba(0, 0, 0, 0.5)',
-    display: 'flex',
-    flexDirection: 'column',
-  };
-
-  const eventTitleStyle = {
-    fontSize: '1.25rem',
-    fontWeight: 'bold',
-    color: 'white',
-    marginBottom: '0.5rem',
-  };
-
-  const eventDetailStyle = {
-    fontSize: '0.875rem',
-    color: '#d1d5db',
-    marginBottom: '0.25rem',
-    textAlign: 'left',
-  };
-
-  const seeattendeebtnStyle = {
-    width: '100%',
-    padding: '0.5rem 1rem',
-    backgroundColor: '#000000ff',
-    color: 'white',
-    borderRadius: '0.375rem',
-    fontSize: '0.875rem',
-    fontWeight: '500',
-    cursor: 'pointer',
-    marginTop: 'auto',
-    border: '1.5px solid yellow',
-    boxShadow: '2px 2px 10px yellow', 
-  }
-
-  const popupOverlayStyle = {
-    position: 'fixed',
-    top: 0, left: 0, width: '100%', height: '100%',
-    backgroundColor: 'rgba(0,0,0,0.8)',
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    zIndex: 1000,
-  };
-
-  const popupStyle = {
-    backgroundColor: '#111827',
-    borderRadius: '0.75rem',
-    padding: '2rem',
-    color: 'white',
-    width: '90%',
-    maxWidth: '500px',
-    boxShadow: '0 0 10px yellow',
-  };
-
-  const exportBtnStyle = {
-    padding: '0.5rem 1rem',
-    backgroundColor: 'black',
-    border: '1.5px solid yellow',
-    color: 'white',
-    cursor: 'pointer',
-    borderRadius: '0.375rem',
-    marginTop: '1rem',
-    boxShadow: '2px 2px 10px yellow',
-    marginLeft: '350px',
-    textAlign: 'right',
-  };
+  const displayedEvents = activeTab === 'created' ? createdEvents : joinedEvents;
 
   return (
-    <div style={{ background: 'black', minHeight: '120vh', paddingBottom: '2rem', marginTop: '-35px' }}>
-    <div style={containerStyle}>
-      <h1 style={{ textAlign: 'left', fontSize: '2.5rem', fontWeight: 'bold', marginBottom: '1rem', marginTop: '-1rem' }}>
-        Welcome {user.name},
-      </h1>
-      <div>
-        <h2 style={{ textAlign: 'left', fontSize: '1.5rem', fontWeight: '600', marginBottom: '0.5rem' }}>
-          Your Profile
-        </h2>
-        <p style={{ fontSize: '1rem', marginBottom: '1rem', textAlign: 'left' }}>Name: {user.name}</p>
-        <p style={{ fontSize: '1rem', marginBottom: '1rem', textAlign: 'left' }}>Email: {user.email}</p>
-      </div>
-      <div style={{ marginTop: '2rem', marginBottom: '1rem' }}>
-        <h2 style={{ textAlign: 'left', fontSize: '1.5rem', fontWeight: '600', marginBottom: '0.5rem' }}>
-          Your Created Events
-        </h2>
-        <p style={{ fontSize: '1rem' }}>
-          Here are the events you have created. You can view attendee details for each event below.
-        </p>
-      </div>
-      {events.length === 0 ? (
-        <p style={{ textAlign: 'center', color: '#d1d5db' }}>You haven't created any events yet.</p>
-      ) : (
-        <div style={eventsGridStyle}>
-          {events.map((event) => (
-            <div key={event.id} style={eventCardStyle} onClick={() => handleOpen(event.id)}>
-              <h2 style={eventTitleStyle}>{event.title}</h2>
-              <p style={{ color: '#4b5563', marginBottom: '0.5rem' }}>
-                {event.description.length > 70 
-                  ? event.description.slice(0, 70) + '...' 
-                  : event.description
-                }
-              </p>
-              <p style={eventDetailStyle}><b>Date:</b>{event.date}</p>
-              <p style={eventDetailStyle}><b>Time:</b> {event.time}</p>
-              <p style={eventDetailStyle}><b>Location:</b> {event.location}</p>
-              <p style={eventDetailStyle}><b>Attendees:</b> {event.attendee_count}</p>
-              <button style={seeattendeebtnStyle} onClick={(e) => {e.stopPropagation(); handleSeeAttendees(event.id)}}>See Attendee</button>
+    <div className="min-h-screen flex flex-col bg-zinc-950 text-zinc-100">
+      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        {/* Profile Header Card */}
+        <div className="bg-zinc-900/80 border border-zinc-800 rounded-2xl p-6 sm:p-8 mb-8 flex flex-col sm:flex-row sm:items-center justify-between gap-6">
+          <div className="flex items-center gap-4 text-left">
+            <div className="w-16 h-16 rounded-2xl bg-amber-400/15 border border-amber-400/30 text-amber-400 flex items-center justify-center text-2xl font-extrabold shrink-0">
+              {user?.name?.charAt(0).toUpperCase() || 'U'}
             </div>
-          ))}
-        </div>
-      )}
+            <div>
+              <h1 className="text-2xl font-extrabold text-white tracking-tight">{user?.name}</h1>
+              <p className="text-sm text-zinc-400">{user?.email}</p>
+            </div>
+          </div>
 
-      {/* Popup */}
-      {selectedEvent && (
-        <div style={popupOverlayStyle} onClick={handleClosePopup}>
-          <div style={popupStyle} onClick={(e) => e.stopPropagation()}>
-            <button style={{ backgroundColor: 'transparent', marginLeft: '480px', marginTop: '-30px' }} onClick={handleClosePopup}>X</button>
-            <h2 style={{ fontSize: '1.5rem', marginBottom: '1rem', marginTop: '-1rem'}}>Attendee List for {selectedEvent.title}</h2>
-            {selectedEvent.attendees.length === 0 ? (
-              <p>No attendees yet.</p>
-            ) : (
-              <div style={{ maxHeight: '200px', overflowY: 'auto' }}>
-                {/* Header row */}
-                <div
-                  style={{
-                    display: 'grid',
-                    gridTemplateColumns: '0.5fr 1fr 1.5fr',
-                    padding: '0.5rem 0',
-                    borderBottom: '1px solid yellow',
-                    fontWeight: '600',
-                    color: 'yellow',
-                    marginBottom: '0.5rem',
-                    textAlign: 'left',
-                  }}
-                >
-                  <span>S.No.</span>
-                  <span>Name</span>
-                  <span>Email</span>
-                </div>
-
-                {/* Attendee rows */}
-                {selectedEvent.attendees.map((attendee, index) => (
-                  <div
-                    key={index}
-                    style={{
-                      display: 'grid',
-                      gridTemplateColumns: '0.5fr 1fr 1.5fr',
-                      padding: '0.4rem 0',
-                      borderBottom: '1px solid #333',
-                      textAlign: 'left',
-                    }}
-                  >
-                    <span>{index + 1}.</span>
-                    <span>{attendee.name}</span>
-                    <span>{attendee.email}</span>
-                  </div>
-                ))}
-              </div>
-
-            )}
-            <button style={exportBtnStyle} onClick={handleExport}>Export Details</button>
+          <div className="flex flex-wrap items-center gap-3">
+            <div className="px-4 py-2 rounded-xl bg-zinc-950 border border-zinc-800 text-center">
+              <div className="text-lg font-bold text-amber-400">{createdEvents.length}</div>
+              <div className="text-xs text-zinc-400">Created</div>
+            </div>
+            <div className="px-4 py-2 rounded-xl bg-zinc-950 border border-zinc-800 text-center">
+              <div className="text-lg font-bold text-emerald-400">{joinedEvents.length}</div>
+              <div className="text-xs text-zinc-400">Joined</div>
+            </div>
+            <Link
+              to="/create-event"
+              className="px-4 py-2.5 rounded-xl bg-amber-400 text-zinc-950 font-semibold text-sm hover:bg-amber-300 transition-colors inline-flex items-center gap-2"
+            >
+              <i className="fa-solid fa-plus text-xs" />
+              New Event
+            </Link>
           </div>
         </div>
-      )}
-      </div>
+
+        {/* Tabs */}
+        <div className="flex items-center gap-2 mb-6 border-b border-zinc-800 pb-3">
+          <button
+            type="button"
+            onClick={() => setActiveTab('created')}
+            className={`px-4 py-2 rounded-xl text-sm font-semibold transition-colors cursor-pointer ${
+              activeTab === 'created'
+                ? 'bg-amber-400 text-zinc-950'
+                : 'bg-zinc-900 text-zinc-400 hover:text-white'
+            }`}
+          >
+            Created Events ({createdEvents.length})
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('joined')}
+            className={`px-4 py-2 rounded-xl text-sm font-semibold transition-colors cursor-pointer ${
+              activeTab === 'joined'
+                ? 'bg-amber-400 text-zinc-950'
+                : 'bg-zinc-900 text-zinc-400 hover:text-white'
+            }`}
+          >
+            Joined Events ({joinedEvents.length})
+          </button>
+        </div>
+
+        {displayedEvents.length === 0 ? (
+          <div className="text-center py-16 bg-zinc-900/40 border border-zinc-800/80 rounded-2xl">
+            <i className="fa-regular fa-calendar-plus text-4xl text-zinc-600 mb-3" />
+            <p className="text-zinc-300 font-medium">
+              {activeTab === 'created'
+                ? "You haven't created any events yet."
+                : "You haven't joined any events yet."}
+            </p>
+            <Link
+              to={activeTab === 'created' ? '/create-event' : '/'}
+              className="inline-block mt-4 px-5 py-2 rounded-xl bg-amber-400 text-zinc-950 font-semibold text-sm hover:bg-amber-300 transition-colors"
+            >
+              {activeTab === 'created' ? 'Create Your First Event' : 'Browse Events'}
+            </Link>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            {displayedEvents.map((event) => {
+              const description = event.description || '';
+              return (
+                <div
+                  key={event.id}
+                  onClick={() => navigate(`/events/${event.id}`)}
+                  className="bg-zinc-900/80 border border-zinc-800 hover:border-amber-400/50 rounded-2xl p-6 flex flex-col justify-between cursor-pointer transition-all hover:-translate-y-1"
+                >
+                  <div className="text-left">
+                    <div className="flex items-center justify-between gap-2 mb-3">
+                      <span className="px-2.5 py-1 rounded-lg bg-amber-400/10 text-amber-400 text-xs font-medium border border-amber-400/20">
+                        {new Date(event.date).toLocaleDateString()}
+                      </span>
+                      <span className="px-2.5 py-1 rounded-lg bg-zinc-800 text-zinc-300 text-xs font-medium">
+                        <i className="fa-solid fa-users mr-1.5 text-zinc-400" />
+                        {event.attendee_count}
+                      </span>
+                    </div>
+
+                    <h3 className="text-lg font-bold text-white mb-2">{event.title}</h3>
+                    <p className="text-sm text-zinc-400 mb-4">
+                      {description.length > 85 ? `${description.slice(0, 85)}...` : description}
+                    </p>
+
+                    <div className="space-y-1 text-xs text-zinc-400 mb-5">
+                      <div>
+                        <i className="fa-regular fa-clock text-zinc-500 mr-2" />
+                        {event.time}
+                      </div>
+                      <div>
+                        <i className="fa-solid fa-location-dot text-zinc-500 mr-2" />
+                        {event.location || 'TBA'}
+                      </div>
+                    </div>
+                  </div>
+
+                  {activeTab === 'created' ? (
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleSeeAttendees(event);
+                      }}
+                      className="w-full py-2 px-4 rounded-xl bg-zinc-800 hover:bg-amber-400 text-zinc-200 hover:text-zinc-950 font-semibold text-sm border border-zinc-700 hover:border-amber-400 transition-colors cursor-pointer"
+                    >
+                      View Attendees ({event.attendee_count})
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={(e) => handleLeaveJoined(e, event.id)}
+                      className="w-full py-2 px-4 rounded-xl bg-zinc-800 hover:bg-red-500/20 text-zinc-200 hover:text-red-300 font-semibold text-sm border border-zinc-700 hover:border-red-500/40 transition-colors cursor-pointer"
+                    >
+                      Leave Event
+                    </button>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        )}
+
+        {/* Responsive Attendee Modal */}
+        {selectedEvent && (
+          <div
+            onClick={() => setSelectedEvent(null)}
+            className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4"
+          >
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="bg-zinc-900 border border-zinc-800 rounded-2xl p-6 w-full max-w-lg shadow-2xl text-left"
+            >
+              <div className="flex items-start justify-between gap-4 mb-4">
+                <div>
+                  <h2 className="text-lg font-bold text-white">Attendee List</h2>
+                  <p className="text-sm text-zinc-400">{selectedEvent.title}</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setSelectedEvent(null)}
+                  aria-label="Close modal"
+                  className="w-8 h-8 rounded-lg bg-zinc-800 text-zinc-400 hover:text-white flex items-center justify-center cursor-pointer"
+                >
+                  <i className="fa-solid fa-xmark" />
+                </button>
+              </div>
+
+              {selectedEvent.attendees.length === 0 ? (
+                <p className="text-sm text-zinc-400 py-6 text-center">No attendees yet.</p>
+              ) : (
+                <div className="max-h-64 overflow-y-auto border border-zinc-800 rounded-xl">
+                  <table className="w-full text-sm text-left">
+                    <thead className="bg-zinc-950 text-xs uppercase text-amber-400 sticky top-0">
+                      <tr>
+                        <th className="px-4 py-2.5">#</th>
+                        <th className="px-4 py-2.5">Name</th>
+                        <th className="px-4 py-2.5">Email</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-zinc-800">
+                      {selectedEvent.attendees.map((attendee, index) => (
+                        <tr key={attendee.id || index} className="hover:bg-zinc-800/40">
+                          <td className="px-4 py-2.5 text-zinc-400">{index + 1}</td>
+                          <td className="px-4 py-2.5 font-medium text-white">{attendee.name}</td>
+                          <td className="px-4 py-2.5 text-zinc-300">{attendee.email}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+
+              <div className="mt-5 flex justify-end gap-3">
+                <button
+                  type="button"
+                  onClick={() => setSelectedEvent(null)}
+                  className="px-4 py-2 rounded-xl text-sm font-medium bg-zinc-800 text-zinc-300 hover:bg-zinc-700 cursor-pointer"
+                >
+                  Close
+                </button>
+                <button
+                  type="button"
+                  onClick={handleExport}
+                  className="px-4 py-2 rounded-xl text-sm font-semibold bg-amber-400 text-zinc-950 hover:bg-amber-300 cursor-pointer inline-flex items-center gap-2"
+                >
+                  <i className="fa-solid fa-download text-xs" />
+                  Export CSV
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+      </main>
       <Footer />
     </div>
   );

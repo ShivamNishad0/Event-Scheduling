@@ -1,7 +1,10 @@
 import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import axios from 'axios';
+import { useNavigate, Link } from 'react-router-dom';
+import api from '../api';
+import { useToast } from '../context/ToastContext';
 import Footer from './Footer';
+
+const CATEGORIES = ['General', 'Tech', 'Workshop', 'Meetup', 'Social', 'Sports'];
 
 const CreateEvent = () => {
   const [formData, setFormData] = useState({
@@ -10,9 +13,14 @@ const CreateEvent = () => {
     date: '',
     time: '',
     location: '',
+    category: 'General',
+    max_attendees: '',
+    cover_image: '',
   });
   const [error, setError] = useState('');
+  const [submitting, setSubmitting] = useState(false);
   const navigate = useNavigate();
+  const { showToast } = useToast();
 
   const handleChange = (e) => {
     setFormData({ ...formData, [e.target.name]: e.target.value });
@@ -20,140 +28,174 @@ const CreateEvent = () => {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    const token = localStorage.getItem('token');
-    if (!token) {
-      navigate('/login');
-      return;
-    }
-
+    setError('');
+    setSubmitting(true);
     try {
-      await axios.post(`${process.env.REACT_APP_API_URL}/api/events`, formData, {
-        headers: { Authorization: `Bearer ${token}` },
-      });
+      await api.post('/api/events', formData);
+      showToast('Event created successfully!', 'success');
       navigate('/');
-    } catch (error) {
-      setError(error.response?.data?.message || 'Failed to create event');
+    } catch (err) {
+      setError(err.response?.data?.message || 'Failed to create event');
+    } finally {
+      setSubmitting(false);
     }
   };
-  const submitBtnStyle = {
-    width: '35%',
-    padding: '0.5rem 1rem',
-    backgroundColor: '#000000ff',
-    color: 'white',
-    borderRadius: '0.375rem',
-    fontSize: '0.875rem',
-    fontWeight: '500',
-    cursor: 'pointer',
-    border: '1.5px solid yellow',
-    boxShadow: '2px 2px 10px yellow', 
 
-    };
+  const inputClass =
+    'w-full px-3.5 py-2.5 rounded-xl bg-zinc-950 border border-zinc-800 text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-amber-400 transition-colors';
 
   return (
-    <div style={{ background: 'black', minHeight: '120vh', paddingBottom: '2rem', marginTop: '-35px' }}>
-    <div style={{ minHeight: '100vh', backgroundColor: 'black', padding: '2rem' }}>
-      <div
-        style={{
-          maxWidth: '28rem',
-          margin: '0 auto',
-          backgroundColor: '#000000ff',
-          borderRadius: '0.5rem',
-          boxShadow: '0 4px 6px rgba(0, 0, 0, 0.5)',
-          padding: '1.5rem',
-          color: 'white',
-        }}
-      >
-        <h1 style={{ fontSize: '1.5rem', fontWeight: 'bold', marginBottom: '1.5rem', color: 'white' }}>
-          Create New Event
-        </h1>
-        <form onSubmit={handleSubmit}>
-          {error && <p style={{ color: '#f87171', marginBottom: '1rem' }}>{error}</p>}
+    <div className="min-h-screen flex flex-col bg-zinc-950 text-zinc-100">
+      <main className="flex-1 max-w-xl w-full mx-auto px-4 sm:px-6 py-10">
+        <Link
+          to="/"
+          className="inline-flex items-center gap-2 text-sm text-zinc-400 hover:text-amber-400 transition-colors mb-6"
+        >
+          <i className="fa-solid fa-arrow-left text-xs" />
+          Back to Events
+        </Link>
 
-          {/** Input fields **/}
-          {['title', 'description', 'date', 'time', 'location'].map((field) => (
-            <div key={field} style={{ marginBottom: '1rem' }}>
-              <label
-                htmlFor={field}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  fontSize: '0.875rem',
-                  gap: '0.5rem',
-                  fontWeight: 'bold',
-                  marginBottom: '0.5rem',
-                  color: 'black',
-                }}
-              >
-                {field.charAt(0).toUpperCase() + field.slice(1)}
+        <div className="bg-zinc-900/80 border border-zinc-800 rounded-2xl p-6 sm:p-8 shadow-xl">
+          <h1 className="text-2xl font-extrabold text-white tracking-tight text-left mb-1">
+            Create New Event
+          </h1>
+          <p className="text-sm text-zinc-400 text-left mb-6">
+            Fill in the details below to publish your event.
+          </p>
+
+          <form onSubmit={handleSubmit} className="space-y-4">
+            {error && (
+              <div className="px-4 py-3 rounded-xl bg-red-500/10 border border-red-500/30 text-red-400 text-sm">
+                {error}
+              </div>
+            )}
+
+            <div className="text-left">
+              <label htmlFor="title" className="block text-xs font-semibold uppercase tracking-wider text-zinc-400 mb-1.5">
+                Event Title
               </label>
-              {field === 'description' ? (
-                <textarea
-                  id={field}
-                  name={field}
-                  value={formData[field]}
-                  onChange={handleChange}
-                  rows="3"
-                  style={{
-                    width: '100%',
-                    padding: '0.5rem 0.75rem',
-                    border: '1px solid #374151',
-                    borderRadius: '0.375rem',
-                    backgroundColor: 'white',
-                    color: '#111827',
-                    boxSizing: 'border-box',
-                    resize: 'vertical',
-                  }}
-                />
-              ) : (
-                <input
-                  type={field === 'date' ? 'date' : field === 'time' ? 'time' : 'text'}
-                  id={field}
-                  name={field}
-                  value={formData[field]}
-                  onChange={handleChange}
-                  required={field !== 'location'}
-                  style={{
-                    width: '100%',
-                    padding: '0.5rem 0.75rem',
-                    border: '1px solid #374151',
-                    borderRadius: '0.375rem',
-                    backgroundColor: 'white',
-                    color: '#111827',
-                    boxSizing: 'border-box',
-                  }}
-                />
-              )}
+              <input
+                id="title"
+                name="title"
+                type="text"
+                required
+                placeholder="e.g. React Meetup 2026"
+                value={formData.title}
+                onChange={handleChange}
+                className={inputClass}
+              />
             </div>
-          ))}
 
-          {/** Buttons **/}
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-            <button
-              type="submit"
-              style={submitBtnStyle}
-            >
-              Create Event
-            </button>
-            <button
-              type="button"
-              onClick={() => navigate('/')}
-              style={{
-                backgroundColor: '#f15400ff',
-                color: 'white',
-                fontWeight: 'bold',
-                padding: '0.5rem 1rem',
-                borderRadius: '0.25rem',
-                border: 'none',
-                cursor: 'pointer',
-                boxShadow: '2px 2px 10px #ff4d00ff'
-              }}
-            >
-              Cancel
-            </button>
-          </div>
-        </form>
-      </div>
-      </div>
+            <div className="text-left">
+              <label htmlFor="description" className="block text-xs font-semibold uppercase tracking-wider text-zinc-400 mb-1.5">
+                Description
+              </label>
+              <textarea
+                id="description"
+                name="description"
+                rows="3"
+                placeholder="Describe what attendees can expect..."
+                value={formData.description}
+                onChange={handleChange}
+                className={inputClass}
+              />
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="text-left">
+                <label htmlFor="date" className="block text-xs font-semibold uppercase tracking-wider text-zinc-400 mb-1.5">
+                  Date
+                </label>
+                <input id="date" name="date" type="date" required value={formData.date} onChange={handleChange} className={inputClass} />
+              </div>
+
+              <div className="text-left">
+                <label htmlFor="time" className="block text-xs font-semibold uppercase tracking-wider text-zinc-400 mb-1.5">
+                  Time
+                </label>
+                <input id="time" name="time" type="time" required value={formData.time} onChange={handleChange} className={inputClass} />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="text-left">
+                <label htmlFor="category" className="block text-xs font-semibold uppercase tracking-wider text-zinc-400 mb-1.5">
+                  Category
+                </label>
+                <select id="category" name="category" value={formData.category} onChange={handleChange} className={inputClass}>
+                  {CATEGORIES.map((cat) => (
+                    <option key={cat} value={cat}>
+                      {cat}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="text-left">
+                <label htmlFor="max_attendees" className="block text-xs font-semibold uppercase tracking-wider text-zinc-400 mb-1.5">
+                  Max Capacity (Optional)
+                </label>
+                <input
+                  id="max_attendees"
+                  name="max_attendees"
+                  type="number"
+                  min="1"
+                  placeholder="Unlimited"
+                  value={formData.max_attendees}
+                  onChange={handleChange}
+                  className={inputClass}
+                />
+              </div>
+            </div>
+
+            <div className="text-left">
+              <label htmlFor="location" className="block text-xs font-semibold uppercase tracking-wider text-zinc-400 mb-1.5">
+                Location
+              </label>
+              <input
+                id="location"
+                name="location"
+                type="text"
+                placeholder="e.g. Auditorium A or Online"
+                value={formData.location}
+                onChange={handleChange}
+                className={inputClass}
+              />
+            </div>
+
+            <div className="text-left">
+              <label htmlFor="cover_image" className="block text-xs font-semibold uppercase tracking-wider text-zinc-400 mb-1.5">
+                Cover Image URL (Optional)
+              </label>
+              <input
+                id="cover_image"
+                name="cover_image"
+                type="url"
+                placeholder="https://example.com/banner.jpg"
+                value={formData.cover_image}
+                onChange={handleChange}
+                className={inputClass}
+              />
+            </div>
+
+            <div className="pt-2 flex items-center justify-end gap-3">
+              <Link
+                to="/"
+                className="px-4 py-2.5 rounded-xl text-sm font-medium text-zinc-300 bg-zinc-800 hover:bg-zinc-700 transition-colors"
+              >
+                Cancel
+              </Link>
+              <button
+                type="submit"
+                disabled={submitting}
+                className="px-6 py-2.5 rounded-xl bg-amber-400 text-zinc-950 font-semibold text-sm hover:bg-amber-300 transition-colors cursor-pointer disabled:opacity-60 shadow-sm shadow-amber-400/20"
+              >
+                {submitting ? 'Creating...' : 'Create Event'}
+              </button>
+            </div>
+          </form>
+        </div>
+      </main>
       <Footer />
     </div>
   );

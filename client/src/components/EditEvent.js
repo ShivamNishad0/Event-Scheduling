@@ -1,7 +1,10 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
-import axios from 'axios';
+import { useParams, useNavigate, Link } from 'react-router-dom';
+import api from '../api';
+import { useToast } from '../context/ToastContext';
 import Footer from './Footer';
+
+const CATEGORIES = ['General', 'Tech', 'Workshop', 'Meetup', 'Social', 'Sports'];
 
 const EditEvent = () => {
   const [formData, setFormData] = useState({
@@ -10,37 +13,37 @@ const EditEvent = () => {
     date: '',
     time: '',
     location: '',
+    category: 'General',
+    max_attendees: '',
+    cover_image: '',
   });
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
+  const [submitting, setSubmitting] = useState(false);
   const { id } = useParams();
   const navigate = useNavigate();
+  const { showToast } = useToast();
 
   const fetchEvent = useCallback(async () => {
-    const token = localStorage.getItem('token');
-    if (!token) {
-      navigate('/login');
-      return;
-    }
-
     try {
-      const response = await axios.get(`${process.env.REACT_APP_API_URL}/api/events/${id}`, {
-        headers: { Authorization: `Bearer ${token}` }
-      });
+      const response = await api.get(`/api/events/${id}`);
       const event = response.data;
       setFormData({
-        title: event.title,
-        description: event.description,
-        date: event.date.split('T')[0], // Format date for input
-        time: event.time,
-        location: event.location,
+        title: event.title || '',
+        description: event.description || '',
+        date: event.date ? event.date.split('T')[0] : '',
+        time: event.time || '',
+        location: event.location || '',
+        category: event.category || 'General',
+        max_attendees: event.max_attendees ?? '',
+        cover_image: event.cover_image || '',
       });
-      setLoading(false);
-    } catch (error) {
+    } catch (err) {
       setError('Failed to fetch event');
+    } finally {
       setLoading(false);
     }
-  }, [id, navigate]);
+  }, [id]);
 
   useEffect(() => {
     fetchEvent();
@@ -52,178 +55,159 @@ const EditEvent = () => {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    const token = localStorage.getItem('token');
-    if (!token) {
-      navigate('/login');
-      return;
-    }
-
+    setError('');
+    setSubmitting(true);
     try {
-      await axios.put(`${process.env.REACT_APP_API_URL}/api/events/${id}`, formData, {
-        headers: { Authorization: `Bearer ${token}` }
-      });
+      await api.put(`/api/events/${id}`, formData);
+      showToast('Event updated successfully!', 'success');
       navigate(`/events/${id}`);
-    } catch (error) {
-      setError(error.response?.data?.message || 'Failed to update event');
+    } catch (err) {
+      setError(err.response?.data?.message || 'Failed to update event');
+    } finally {
+      setSubmitting(false);
     }
   };
 
-  if (loading) return <div style={{ textAlign: 'center', marginTop: '2rem' }}>Loading...</div>;
-  if (error) return <div style={{ textAlign: 'center', marginTop: '2rem', color: '#dc2626' }}>{error}</div>;
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-zinc-950 flex items-center justify-center text-zinc-400">
+        <i className="fa-solid fa-circle-notch fa-spin text-amber-400 text-xl mr-3" />
+        Loading event...
+      </div>
+    );
+  }
 
-  const submitbtnStyle = {
-    width: '35%',
-    padding: '0.5rem 1rem',
-    backgroundColor: '#000000ff',
-    color: 'white',
-    borderRadius: '0.375rem',
-    fontSize: '0.875rem',
-    fontWeight: '500',
-    cursor: 'pointer',
-    border: '1.5px solid yellow',
-    boxShadow: '2px 2px 10px yellow', 
-    };
+  const inputClass =
+    'w-full px-3.5 py-2.5 rounded-xl bg-zinc-950 border border-zinc-800 text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-amber-400 transition-colors';
 
   return (
-    <div style={{ background: 'black', minHeight: '100vh', paddingBottom: '2rem', marginTop: '-5px' }}>
-    <div style={{ minHeight: '70vh', backgroundColor: 'black', padding: '2rem' }}>
-    <div style={{ maxWidth: '1200px', margin: '0 auto', marginTop: '2rem', padding: '0 1rem',  }}>
-      <div style={{ maxWidth: '28rem', margin: '0 auto', marginTop: '-10px', backgroundColor: 'white', borderRadius: '0.5rem', boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1)', padding: '1.5rem', background: 'black', color: 'white'}}>
-        <h1 style={{ fontSize: '1.5rem', fontWeight: 'bold', marginBottom: '1.5rem', color: 'white'}}>Edit Event</h1>
-        <form onSubmit={handleSubmit}>
-          {error && <p style={{ color: '#dc2626', marginBottom: '1rem' }}>{error}</p>}
-          <div style={{ marginBottom: '1rem' }}>
-            <label style={{ display: 'flex', color: 'black', gap: '0.5rem', fontSize: '0.875rem', fontWeight: 'bold', marginBottom: '0.5rem' }} htmlFor="title">
-              Title
-            </label>
-            <input
-              type="text"
-              id="title"
-              name="title"
-              value={formData.title}
-              onChange={handleChange}
-              required
-              style={{
-                width: '100%',
-                padding: '0.5rem 0.75rem',
-                border: '1px solid #d1d5db',
-                borderRadius: '0.375rem',
-                color: '#374151',
-                boxSizing: 'border-box'
-              }}
-            />
-          </div>
-          <div style={{ marginBottom: '1rem' }}>
-            <label style={{ display: 'flex', color: 'black', fontSize: '0.875rem', fontWeight: 'bold', marginBottom: '0.5rem' }} htmlFor="description">
-              Description
-            </label>
-            <textarea
-              id="description"
-              name="description"
-              value={formData.description}
-              onChange={handleChange}
-              style={{
-                width: '100%',
-                padding: '0.5rem 0.75rem',
-                border: '1px solid #d1d5db',
-                borderRadius: '0.375rem',
-                color: '#374151',
-                boxSizing: 'border-box',
-                resize: 'vertical'
-              }}
-              rows="3"
-            />
-          </div>
-          <div style={{ marginBottom: '1rem' }}>
-            <label style={{ display: 'flex', color: 'black', fontSize: '0.875rem', fontWeight: 'bold', marginBottom: '0.5rem' }} htmlFor="date">
-              Date
-            </label>
-            <input
-              type="date"
-              id="date"
-              name="date"
-              value={formData.date}
-              onChange={handleChange}
-              required
-              style={{
-                width: '100%',
-                padding: '0.5rem 0.75rem',
-                border: '1px solid #d1d5db',
-                borderRadius: '0.375rem',
-                color: '#374151',
-                boxSizing: 'border-box'
-              }}
-            />
-          </div>
-          <div style={{ marginBottom: '1rem' }}>
-            <label style={{ display: 'flex', color: 'black', fontSize: '0.875rem', fontWeight: 'bold', marginBottom: '0.5rem' }} htmlFor="time">
-              Time
-            </label>
-            <input
-              type="time"
-              id="time"
-              name="time"
-              value={formData.time}
-              onChange={handleChange}
-              required
-              style={{
-                width: '100%',
-                padding: '0.5rem 0.75rem',
-                border: '1px solid #d1d5db',
-                borderRadius: '0.375rem',
-                color: '#374151',
-                boxSizing: 'border-box'
-              }}
-            />
-          </div>
-          <div style={{ marginBottom: '1.5rem' }}>
-            <label style={{ display: 'flex', color: 'black', fontSize: '0.875rem', fontWeight: 'bold', marginBottom: '0.5rem' }} htmlFor="location">
-              Location
-            </label>
-            <input
-              type="text"
-              id="location"
-              name="location"
-              value={formData.location}
-              onChange={handleChange}
-              style={{
-                width: '100%',
-                padding: '0.5rem 0.75rem',
-                border: '1px solid #d1d5db',
-                borderRadius: '0.375rem',
-                color: '#374151',
-                boxSizing: 'border-box'
-              }}
-            />
-          </div>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-            <button
-              type="submit"
-              style={submitbtnStyle}
-            >
-              Update Event
-            </button>
-            <button
-              type="button"
-              onClick={() => navigate(`/events/${id}`)}
-              style={{
-                backgroundColor: '#f15400ff',
-                color: 'white',
-                fontWeight: 'bold',
-                padding: '0.5rem 1rem',
-                borderRadius: '0.25rem',
-                border: 'none',
-                cursor: 'pointer'
-              }}
-            >
-              Cancel
-            </button>
-          </div>
-        </form>
-      </div>
-    </div>
-    </div>
-    <Footer />
+    <div className="min-h-screen flex flex-col bg-zinc-950 text-zinc-100">
+      <main className="flex-1 max-w-xl w-full mx-auto px-4 sm:px-6 py-10">
+        <Link
+          to={`/events/${id}`}
+          className="inline-flex items-center gap-2 text-sm text-zinc-400 hover:text-amber-400 transition-colors mb-6"
+        >
+          <i className="fa-solid fa-arrow-left text-xs" />
+          Back to Event
+        </Link>
+
+        <div className="bg-zinc-900/80 border border-zinc-800 rounded-2xl p-6 sm:p-8 shadow-xl">
+          <h1 className="text-2xl font-extrabold text-white tracking-tight text-left mb-1">
+            Edit Event
+          </h1>
+          <p className="text-sm text-zinc-400 text-left mb-6">
+            Update the details for your event below.
+          </p>
+
+          <form onSubmit={handleSubmit} className="space-y-4">
+            {error && (
+              <div className="px-4 py-3 rounded-xl bg-red-500/10 border border-red-500/30 text-red-400 text-sm">
+                {error}
+              </div>
+            )}
+
+            <div className="text-left">
+              <label htmlFor="title" className="block text-xs font-semibold uppercase tracking-wider text-zinc-400 mb-1.5">
+                Event Title
+              </label>
+              <input id="title" name="title" type="text" required value={formData.title} onChange={handleChange} className={inputClass} />
+            </div>
+
+            <div className="text-left">
+              <label htmlFor="description" className="block text-xs font-semibold uppercase tracking-wider text-zinc-400 mb-1.5">
+                Description
+              </label>
+              <textarea id="description" name="description" rows="3" value={formData.description} onChange={handleChange} className={inputClass} />
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="text-left">
+                <label htmlFor="date" className="block text-xs font-semibold uppercase tracking-wider text-zinc-400 mb-1.5">
+                  Date
+                </label>
+                <input id="date" name="date" type="date" required value={formData.date} onChange={handleChange} className={inputClass} />
+              </div>
+
+              <div className="text-left">
+                <label htmlFor="time" className="block text-xs font-semibold uppercase tracking-wider text-zinc-400 mb-1.5">
+                  Time
+                </label>
+                <input id="time" name="time" type="time" required value={formData.time} onChange={handleChange} className={inputClass} />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="text-left">
+                <label htmlFor="category" className="block text-xs font-semibold uppercase tracking-wider text-zinc-400 mb-1.5">
+                  Category
+                </label>
+                <select id="category" name="category" value={formData.category} onChange={handleChange} className={inputClass}>
+                  {CATEGORIES.map((cat) => (
+                    <option key={cat} value={cat}>
+                      {cat}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="text-left">
+                <label htmlFor="max_attendees" className="block text-xs font-semibold uppercase tracking-wider text-zinc-400 mb-1.5">
+                  Max Capacity (Optional)
+                </label>
+                <input
+                  id="max_attendees"
+                  name="max_attendees"
+                  type="number"
+                  min="1"
+                  placeholder="Unlimited"
+                  value={formData.max_attendees}
+                  onChange={handleChange}
+                  className={inputClass}
+                />
+              </div>
+            </div>
+
+            <div className="text-left">
+              <label htmlFor="location" className="block text-xs font-semibold uppercase tracking-wider text-zinc-400 mb-1.5">
+                Location
+              </label>
+              <input id="location" name="location" type="text" value={formData.location} onChange={handleChange} className={inputClass} />
+            </div>
+
+            <div className="text-left">
+              <label htmlFor="cover_image" className="block text-xs font-semibold uppercase tracking-wider text-zinc-400 mb-1.5">
+                Cover Image URL (Optional)
+              </label>
+              <input
+                id="cover_image"
+                name="cover_image"
+                type="url"
+                placeholder="https://example.com/banner.jpg"
+                value={formData.cover_image}
+                onChange={handleChange}
+                className={inputClass}
+              />
+            </div>
+
+            <div className="pt-2 flex items-center justify-end gap-3">
+              <Link
+                to={`/events/${id}`}
+                className="px-4 py-2.5 rounded-xl text-sm font-medium text-zinc-300 bg-zinc-800 hover:bg-zinc-700 transition-colors"
+              >
+                Cancel
+              </Link>
+              <button
+                type="submit"
+                disabled={submitting}
+                className="px-6 py-2.5 rounded-xl bg-amber-400 text-zinc-950 font-semibold text-sm hover:bg-amber-300 transition-colors cursor-pointer disabled:opacity-60 shadow-sm shadow-amber-400/20"
+              >
+                {submitting ? 'Saving...' : 'Save Changes'}
+              </button>
+            </div>
+          </form>
+        </div>
+      </main>
+      <Footer />
     </div>
   );
 };

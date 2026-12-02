@@ -16,4 +16,19 @@ const auth = (req, res, next) => {
   }
 };
 
+const optionalAuth = (req, res, next) => {
+  const token = req.header('Authorization')?.replace('Bearer ', '');
+  if (!token) {
+    return next();
+  }
+
+  try {
+    req.user = jwt.verify(token, process.env.JWT_SECRET);
+  } catch {
+    // Ignore invalid/expired token for public routes
+  }
+  next();
+};
+
+auth.optionalAuth = optionalAuth;
 module.exports = auth;
